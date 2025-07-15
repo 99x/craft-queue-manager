@@ -1,0 +1,201 @@
+{% extends "_layouts/cp" %}
+
+{% set title = "Queues" %}
+{% set selectedTab = selectedQueue %}
+
+{% set tabs = {} %}
+{% for type, config in queueTypes %}
+    {% set tabs = tabs|merge({
+        (type): { label: config.label, url: url('craftqueuemanager/queue?type=' ~ type) }
+    }) %}
+{% endfor %}
+
+{% block content %}
+    <div class="queue-list">
+        <div class="totals">
+            <p>Total Jobs: {{ totalJobs }}</p>
+        </div>
+
+        <div id="toolbar" class="flex">
+            <div class="flex-grow"></div>
+            <form method="post" action="/admin/actions/craft-queue-manager/module/retry-job">
+                {{ csrfInput() }}
+                <button type="submit" data-icon="play" class="btn">Retry all failed jobs</button>
+            </form>
+
+            <form method="post" action="/admin/actions/craft-queue-manager/module/release-job">
+                {{ csrfInput() }}
+                <button type="submit" data-icon="remove" class="btn">Release all jobs</button>
+            </form>
+        </div>
+
+        <table class="data fullwidth">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Job</th>
+                    <th>Status</th>
+                    <th>Date Added</th>
+                    <th>Date Failed</th>
+                    <th>Attempt</th>
+                    <th>Error</th>
+                    <th></th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for job in queueData %}
+                    <tr>
+                        <td>{{ job.id }}</td>
+                        <td>{{ job.description }}</td>
+                        <td>{{ get_job_status(job)|raw }}</td>
+                        <td>{{ job.timePushed is defined and job.timePushed is not null ? job.timePushed|datetime('short') : '-' }}</td>
+                        <td>{{ job.dateFailed is defined and job.dateFailed is not null ? job.dateFailed|datetime('short') : '-' }}</td>
+                        <td>{{ job.attempt }}</td>
+                        <td>
+                            {% if job.error %}
+                                <div class="error-cell">
+                                    <div class="error-preview">
+                                        {{ job.error|slice(0, 50) }}{% if job.error|length > 50 %}...
+                                            <button class="toggle-error" type="button">Show More</button>
+                                        {% endif %}
+                                    </div>
+                                    {% if job.error|length > 50 %}
+                                        <div class="error-full hidden">
+                                            <textarea readonly rows="5">{{ job.error }}</textarea>
+                                            <button class="toggle-error" type="button">Show Less</button>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button type="button" data-icon="play" class="btn small">Retry</button>
+                        </td>
+                        <td>
+                            <a title="Release" aria-label="Release" role="button" class="delete icon"></a>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        {% if totalPages > 1 %}
+            <div class="pagination">
+                {% if currentPage > 1 %}
+                    <a href="{{ url('craftqueuemanager/queue', { type: selectedQueue, page: currentPage - 1 }) }}" class="prev">Previous</a>
+                {% endif %}
+
+                <span class="page">Page {{ currentPage }} of {{ totalPages }}</span>
+
+                {% if currentPage < totalPages %}
+                    <a href="{{ url('craftqueuemanager/queue', { type: selectedQueue, page: currentPage + 1 }) }}" class="next">Next</a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+
+    {% css %}
+        .queue-list .totals {
+            margin-bottom: 1rem;
+        }
+        .queue-list .pagination {
+            margin-top: 1rem;
+            text-align: center;
+        }
+        .queue-list .pagination .page {
+            margin: 0 1rem;
+        }
+        .error-cell textarea {
+            width: 100%;
+            margin-top: 5px;
+        }
+        .toggle-error {
+            font-size: 0.9em;
+            padding: 2px 6px;
+            margin-left: 5px;
+            color: #0B69A3;
+            background: none;
+            border: none;
+            cursor: pointer;
+        }
+        .hidden {
+            display: none;
+        }
+        .error { color: #CF1124; }
+        .processing { color: #1262B3; }
+        .delayed { color: #B35C00; }
+        .pending { color: #595959; }
+        #toolbar { margin-bottom: 20px; }
+    {% endcss %}
+
+    {% js %}
+        $(document).ready(function() {
+            $('.toggle-error').on('click', function() {
+                var $cell = $(this).closest('.error-cell');
+                $cell.find('.error-preview, .error-full').toggleClass('hidden');
+            });
+
+            $('button[data-icon="play"]').on('click', function () {
+                const $row = $(this).closest('tr');
+                const jobId = $(this).closest('tr').find('td').first().text().trim();
+
+                $.ajax({
+                    url: '/admin/actions/craft-queue-manager/module/retry-job',
+                    type: 'POST',
+                    data: {
+                        jobId: jobId
+                    },
+                    headers: {
+                        'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
+                    },
+                    success: function (response) {
+                        Craft.cp.displayNotice('Retrying job ' + jobId);
+
+                        $row.find('td').eq(1).text(response.description);
+                        $row.find('td').eq(2).html(response.status);
+                        $row.find('td').eq(3).text(response.timePushed);
+                        $row.find('td').eq(4).text(response.dateFailed);
+                        $row.find('td').eq(5).text(response.attempt);
+                        $row.find('td').eq(6).text(response.error);
+                    },
+                    error: function (xhr, status, error) {
+                        Craft.cp.displayError('Failed to release job ' + jobId);
+                    }
+                });
+            });
+
+            $('a[aria-label="Release"]').on('click', function () {
+                const $row = $(this).closest('tr');
+                const jobId = $(this).closest('tr').find('td').first().text().trim();
+
+                $.ajax({
+                    url: '/admin/actions/craft-queue-manager/module/release-job',
+                    type: 'POST',
+                    data: {
+                        jobId: jobId
+                    },
+                    headers: {
+                        'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
+                    },
+                    success: function (response) {
+                        Craft.cp.displayNotice('Released job ' + jobId);
+                        $row.remove();
+
+                        const $totalEl = $('.totals p');
+                        const currentText = $totalEl.text();
+                        const match = currentText.match(/\d+/);
+                        if (match) {
+                            const currentTotal = parseInt(match[0]);
+                            const newTotal = currentTotal - 1;
+                            $totalEl.text(`Total Jobs: ${newTotal}`);
+                        }
+                    },
+                    error: function (xhr, status, error) {
+                        Craft.cp.displayError('Failed to release job ' + jobId);
+                    }
+                });
+            });
+        });
+    {% endjs %}
+{% endblock %}
