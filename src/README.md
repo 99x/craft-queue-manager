@@ -1,11 +1,5 @@
 # Craft Queue Manager
 
-## Installation
-- Install plugin
-- Execute migrations
-- A new Craft Queue Manager menu will be available
-- Configure which queues should be displayed
-
 ## Logging usage
 
 ```php
