@@ -5,7 +5,7 @@ namespace seeds\craftqueuemanager\migrations;
 use Craft;
 use craft\db\Migration;
 
-class m231128_000000_create_module_logs_table extends Migration
+class Install extends Migration
 {
     // Database logs
     public $db = 'logDb';
@@ -18,7 +18,7 @@ class m231128_000000_create_module_logs_table extends Migration
                 'category' => $this->string(100)->notNull()->defaultValue('general'),
                 'message' => $this->text()->notNull(),
                 'level' => $this->string(20)->notNull()->defaultValue('info'),
-                'reference_id' => $this->integer()->unsigned(),
+                'reference_id' => $this->string()->null(),
                 'reference_type' => $this->string(50)->null(),
                 'site_id' => $this->integer()->unsigned(),
                 'created_at' => $this->dateTime()->notNull()->defaultExpression('CURRENT_TIMESTAMP'),
@@ -39,7 +39,11 @@ class m231128_000000_create_module_logs_table extends Migration
 
     public function safeDown(): bool
     {
-        $this->dropTableIfExists('{{%module_logs}}');
+        // $this->dropTableIfExists('{{%module_logs}}');
+
+        if ($this->db->tableExists('{{%module_logs}}')) {
+            $this->db->createCommand()->dropTable('{{%module_logs}}')->execute();
+        }
 
         return true;
     }
