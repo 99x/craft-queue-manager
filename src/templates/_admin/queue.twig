@@ -20,11 +20,13 @@
             <div class="flex-grow"></div>
             <form method="post" action="/admin/actions/craft-queue-manager/module/retry-job">
                 {{ csrfInput() }}
+                <input type="hidden" name="type" value="{{ selectedTab }}">
                 <button type="submit" data-icon="play" class="btn">Retry all failed jobs</button>
             </form>
 
             <form method="post" action="/admin/actions/craft-queue-manager/module/release-job">
                 {{ csrfInput() }}
+                <input type="hidden" name="type" value="{{ selectedTab }}">
                 <button type="submit" data-icon="remove" class="btn">Release all jobs</button>
             </form>
         </div>

@@ -137,7 +137,7 @@ class ModuleController extends Controller
         ]);
     }
 
-        public function actionReleaseJob(): Response
+    public function actionReleaseJob(): Response
     {
         $this->requirePostRequest();
 
@@ -146,7 +146,11 @@ class ModuleController extends Controller
 
         try {
             if (!$jobId) {
-                Craft::$app->$selectedQueue->releaseAll();
+                $queueTypes = $this->getQueueTypes();
+                $queueChannel = $queueTypes[$selectedQueue]['channel'];
+                Craft::$app->getDb()->createCommand()
+                    ->delete('{{%queue}}', ['channel' => $queueChannel, 'fail' => true])
+                    ->execute();
             } else {
                 Craft::$app->$selectedQueue->release($jobId);
             }
