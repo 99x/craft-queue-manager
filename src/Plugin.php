@@ -72,7 +72,7 @@ class Plugin extends BasePlugin
     {
         $item = parent::getCpNavItem();
         $item['label'] = 'Craft Queue Manager';
-        $item['url'] = 'craftqueuemanager';
+        $item['url'] = 'craftqueuemanager/queue';
         $item['icon'] = 'play';
 
         $currentUser = Craft::$app->getUser();
