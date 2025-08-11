@@ -4,10 +4,13 @@
 {% set selectedTab = selectedQueue %}
 
 {% set tabs = {} %}
+{% set badgeCounts = {} %}
 {% for type, config in queueTypes %}
     {% set tabs = tabs|merge({
         (type): { label: config.label, url: url('craftqueuemanager/queue?type=' ~ type) }
     }) %}
+
+    {% set badgeCounts = badgeCounts | merge({ (type): config.total }) %}
 {% endfor %}
 
 {% block content %}
@@ -136,6 +139,23 @@
             $('.toggle-error').on('click', function() {
                 var $cell = $(this).closest('.error-cell');
                 $cell.find('.error-preview, .error-full').toggleClass('hidden');
+            });
+
+            var badgeCounts = {{ badgeCounts|json_encode|raw }};
+            $('#tabs [role="tab"]').each(function() {
+                var $tab = $(this);
+                var tabId = $tab.data('id');
+
+                if (badgeCounts[tabId] !== undefined) {
+                    var count = badgeCounts[tabId];
+                    var badgeHtml =
+                        $tab.text().trim() +
+                        '<span class="sidebar-action__badge">' +
+                            '<span class="badge" aria-hidden="true">' + count + '</span>' +
+                            '<span class="visually-hidden" data-notification="">' + count + ' notifications</span>' +
+                        '</span>';
+                    $tab.find('.tab-label').empty().append(badgeHtml);
+                }
             });
 
             $('button[data-icon="play"]').on('click', function () {

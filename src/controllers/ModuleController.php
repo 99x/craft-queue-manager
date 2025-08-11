@@ -3,17 +3,22 @@
 namespace seeds\craftqueuemanager\controllers;
 
 use Craft;
-use craft\web\Controller;
-use craft\queue\Queue;
 use DateTime;
+use craft\db\Query;
+use craft\queue\Queue;
+use craft\web\Controller;
 use seeds\craftqueuemanager\Plugin;
 use seeds\craftqueuemanager\twig\extensions\Helpers;
+use yii\helpers\ArrayHelper;
 use yii\web\Response;
 use yii\web\ForbiddenHttpException;
 
 class ModuleController extends Controller
 {
     protected array|bool|int $allowAnonymous = false;
+
+    private ?array $availableQueues = null;
+    private ?array $queueTypes = null;
 
     public function actionLogs(): Response
     {
@@ -92,6 +97,12 @@ class ModuleController extends Controller
         return $this->redirect('admin/craftqueuemanager/logs');
     }
 
+    /**
+     * Retries jobs from selected queue.
+     *
+     * Parameters:
+     * - jobId (string|null): The ID of the job to process. Optional, when ommited, all jobs will be retried.
+     */
     public function actionRetryJob(): ?Response
     {
         $this->requirePostRequest();
@@ -137,6 +148,12 @@ class ModuleController extends Controller
         ]);
     }
 
+    /**
+     * Releases jobs from selected queue.
+     *
+     * Parameters:
+     * - jobId (string|null): The ID of the job to process. Optional, when ommited, all failed jobs will be released.
+     */
     public function actionReleaseJob(): Response
     {
         $this->requirePostRequest();
@@ -165,6 +182,45 @@ class ModuleController extends Controller
         return $this->asJson(['success']);
     }
 
+    /**
+     * Returns selected queues in the plugin settings.
+     *
+     * E.g.:
+     * [
+     *     "queue" => "channel",
+     * ]
+     *
+     * @return array<string, string> Queue => channel
+     */
+    private function getAvailableQueues()
+    {
+        if (!is_null($this->availableQueues)) {
+            return $this->availableQueues;
+        }
+
+        $this->availableQueues = [];
+
+        $settings = Plugin::getInstance()->getSettings();
+        $withChannels = true;
+        $availableQueues = $settings->getAvailableQueues($withChannels);
+
+        $index = 0;
+        foreach ($availableQueues as $queue => $channel) {
+            if (in_array($index, $settings->enabledQueues)) {
+                $this->availableQueues[$queue] = $channel;
+            }
+            $index++;
+        }
+
+        return $this->availableQueues;
+    }
+
+    /**
+     * Returns the currently selected queue.
+     *
+     * Parameters:
+     * - type (string|null): The queue name. Optional, when ommited, first queue will be selected.
+     */
     private function getSelectedQueue(): ?string
     {
         $selectedQueue = Craft::$app->request->getParam('type', null);
@@ -178,25 +234,26 @@ class ModuleController extends Controller
 
     private function getQueueTypes(): array
     {
-        $settings = Plugin::getInstance()->getSettings();
-
-        $withChannels = true;
-        $availableQueues = $settings->getAvailableQueues($withChannels);
-
-        $index = 0;
-        $queueTypes = [];
-        foreach ($availableQueues as $queue => $channel) {
-            if (in_array($index, $settings->enabledQueues)) {
-                $queueTypes[$queue] = [
-                    'label' => $queue,
-                    'component' => $queue,
-                    'channel' => $channel
-                ];
-            }
-            $index++;
+        if (!is_null($this->queueTypes)) {
+            return $this->queueTypes;
         }
 
-        return $queueTypes ?? [];
+        $availableQueues = $this->getAvailableQueues();
+        $queueTotals = $this->getQueueTotals();
+
+        $queueTypes = [];
+        foreach ($availableQueues as $queue => $channel) {
+            $queueTypes[$queue] = [
+                'label' => $queue,
+                'component' => $queue,
+                'channel' => $channel,
+                'total' => $queueTotals[$channel],
+            ];
+        }
+
+        $this->queueTypes = $queueTypes ?? [];
+
+        return $this->queueTypes;
     }
 
     private function getQueueJobs(?string $queueComponent, ?string $queueChannel, int $page, int $perPage): array
@@ -232,5 +289,39 @@ class ModuleController extends Controller
             'jobs' => $jobs,
             'total' => $total
         ];
+    }
+
+    /**
+     * Returns the total jobs per channel.
+     *
+     * E.g.:
+     * [
+     *     "queue1" => 10,
+     *     "queue2" => 0,
+     * ]
+     *
+     * @return array<string, int> Channel name => count
+     */
+    private function getQueueTotals(): array
+    {
+        $channels = $this->getAvailableQueues();
+
+        $query = (new Query())
+            ->select(['channel', 'total' => 'COUNT(*)'])
+            ->from('{{%queue}}')
+            ->where(['channel' => $channels])
+            ->groupBy('channel')
+            ->all();
+
+        $totals = ArrayHelper::map($query, 'channel', 'total');
+
+        // Fill missing channels with default 0 total.
+        foreach ($channels as $channel) {
+            if (!isset($totals[$channel])) {
+                $totals[$channel] = 0;
+            }
+        }
+
+        return $totals;
     }
 }
