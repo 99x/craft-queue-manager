@@ -137,7 +137,7 @@
         .hidden {
             display: none;
         }
-        .error { color: #CF1124; }
+        .failed { color: #CF1124; }
         .processing { color: #1262B3; }
         .delayed { color: #B35C00; }
         .pending { color: #595959; }
@@ -150,6 +150,7 @@
             initBadges({{ badgeCounts|json_encode|raw }});
             initRetryJob();
             initReleaseJob();
+            initPollQueue();
         });
 
         function initErrorToggle() {
@@ -216,15 +217,70 @@
             });
         }
 
+        function initPollQueue() {
+            const pollInterval = 5000;
+            let pollTimer = null;
+
+            function poll() {
+                const urlParams = new URLSearchParams(window.location.search);
+                const requestData = {
+                    ...Object.fromEntries(urlParams.entries()),
+                    html: false
+                };
+
+                $.ajax({
+                    url: '/admin/actions/craft-queue-manager/module/queue',
+                    type: 'GET',
+                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
+                    data: requestData,
+                    success: function (data) {
+                        const $tbody = $('table.data.fullwidth tbody');
+                        $tbody.empty();
+
+                        for (const job of data.queueData) {
+                            const row = createJobRow(job);
+                            $tbody.append(row);
+                        }
+
+                        initRetryJob();
+                        initReleaseJob();
+
+                        const badgeCounts = Object.fromEntries(
+                            Object.entries(data.queueTypes).map(([key, value]) => [key, value.total])
+                        );
+                        initBadges(badgeCounts);
+
+                        const dataId = $('#tabs a.sel[role="tab"]').attr('data-id');
+                        updateTotalJobs(badgeCounts[dataId]);
+                    },
+                    error: function () {
+                        console.error('Failed to fetch queue data.');
+                    }
+                });
+            }
+
+            poll();
+            pollTimer = setInterval(poll, pollInterval);
+        }
+
         function updateBadge($tab, count) {
-            var badgeHtml =
-                $tab.text().trim() +
+            const queue = $tab.text().trim().split(' ')[0].match(/[a-zA-Z]+/);
+            const badgeHtml =
+                queue +
                 '<span class="sidebar-action__badge">' +
                     '<span class="badge" aria-hidden="true">' + count + '</span>' +
                     '<span class="visually-hidden" data-notification="">' + count + ' notifications</span>' +
                 '</span>';
-
             $tab.find('.tab-label').empty().append(badgeHtml);
+        }
+
+        function updateTotalJobs(total) {
+            var $totalEl = $('.totals p');
+            var match = $totalEl.text().match(/\d+/);
+            if (match) {
+                var newTotal = parseInt(total, 10);
+                $totalEl.text(`Total Jobs: ${newTotal}`);
+            }
         }
 
         function incrementTotalJobs(delta) {
@@ -244,17 +300,62 @@
             $sel.find('.visually-hidden[data-notification]').text(count + ' notifications');
         }
 
+        function createJobRow(queue) {
+            const status = getJobStatus(queue);
+            const timePushed = formatTimeStamp(queue.timePushed);
+
+            const row = `
+                <tr>
+                    <td>${queue.id}</td>
+                    <td>${queue.description}</td>
+                    <td><span class="${status.toLowerCase()}">${status}</span></td>
+                    <td>${timePushed ?? '-'}</td>
+                    <td>${queue.dateFailed ?? '-'}</td>
+                    <td>${queue.attempt}</td>
+                    <td>${queue.error}</td>
+                    <td>${!['Processing', 'Pending'].includes(status) ? '<button type="button" data-icon="play" class="btn small">Retry</button>' : ''}</td>
+                    <td>${!['Processing', 'Pending'].includes(status) ? '<a title="Release" aria-label="Release" role="button" class="delete icon"></a>' : ''}</td>
+                </tr>
+            `;
+
+            return row;
+        }
+
+        function updateJobRow($row, data) {
+            const status = getJobStatus(data);
+            const timePushed = formatTimeStamp(data.timePushed);
+
+            $row.find('td').eq(1).text(data.description);
+            $row.find('td').eq(2).find('span').removeClass().addClass(status.toLowerCase()).text(status);
+            $row.find('td').eq(3).text(timePushed ?? '-');
+            $row.find('td').eq(4).text(data.dateFailed ?? '-');
+            $row.find('td').eq(5).text(data.attempt);
+            $row.find('td').eq(6).text(data.error);
+        }
+
         function getJobId($row) {
             return $row.find('td').first().text().trim();
         }
 
-        function updateJobRow($row, data) {
-            $row.find('td').eq(1).text(data.description);
-            $row.find('td').eq(2).html(data.status);
-            $row.find('td').eq(3).text(data.timePushed);
-            $row.find('td').eq(4).text(data.dateFailed);
-            $row.find('td').eq(5).text(data.attempt);
-            $row.find('td').eq(6).text(data.error);
+        function getJobStatus(job) {
+            let status = 'Pending';
+            if (job.fail) {
+                status = 'Failed';
+            } else if (job.dateReserved) {
+                status = 'Processing';
+            } else if (job.delay) {
+                status = 'Delayed';
+            }
+
+            return status;
         }
+
+        function formatTimeStamp(timestamp) {
+            let date = new Date(timestamp * 1000);
+            let formatted = `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}, ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+
+            return formatted;
+        }
+
     {% endjs %}
 {% endblock %}

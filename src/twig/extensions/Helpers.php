@@ -23,7 +23,7 @@ class Helpers extends AbstractExtension
     public function getJobStatus(array $job, bool $html = true): string
     {
         if ($job['fail']) {
-            return $html ? '<span class="error">' . self::STATUS_FAILED . '</span>' : self::STATUS_FAILED;
+            return $html ? '<span class="failed">' . self::STATUS_FAILED . '</span>' : self::STATUS_FAILED;
         } elseif ($job['dateReserved']) {
             return $html ? '<span class="processing">' . self::STATUS_PROCESSING . '</span>' : self::STATUS_PROCESSING;
         } elseif ($job['delay']) {

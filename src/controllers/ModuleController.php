@@ -63,6 +63,8 @@ class ModuleController extends Controller
             throw new ForbiddenHttpException('User is not permitted to perform this action');
         }
 
+        $renderHtml = Craft::$app->request->getParam('html', true);
+        $renderHtml = filter_var($renderHtml, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
         $page = Craft::$app->request->getParam('page', 1);
         $perPage = 25;
 
@@ -73,7 +75,7 @@ class ModuleController extends Controller
 
         $queueData = $this->getQueueJobs($queueComponent, $queueChannel, $page, $perPage);
 
-        return $this->renderTemplate('craft-queue-manager/_admin/queue', [
+        $data = [
             'queueTypes' => $queueTypes,
             'selectedQueue' => $selectedQueue,
             'queueData' => $queueData['jobs'],
@@ -81,7 +83,9 @@ class ModuleController extends Controller
             'currentPage' => $page,
             'totalPages' => ceil($queueData['total'] / $perPage),
             'perPage' => $perPage
-        ]);
+        ];
+
+        return $renderHtml ? $this->renderTemplate('craft-queue-manager/_admin/queue', $data) : $this->asJson($data);
     }
 
     public function actionMarkAllAsRead(): Response
@@ -133,15 +137,9 @@ class ModuleController extends Controller
         )->queryAll();
         $job = reset($job);
 
-        $helper = new Helpers();
-        $status = $helper->getJobStatus($job);
-        $timePushed = new DateTime("@{$job['timePushed']}");
-        $timePushed = $timePushed->format('n/j/Y, g:i A');
-
         return $this->asJson([
             'description' => $job['description'],
-            'status' => $status,
-            'timePushed' => $timePushed,
+            'timePushed' => $job['timePushed'],
             'dateFailed' => $job['dateFailed'],
             'attempt' => $job['attempt'],
             'error' => $job['error'],
