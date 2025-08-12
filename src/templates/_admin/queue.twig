@@ -145,89 +145,116 @@
     {% endcss %}
 
     {% js %}
-        $(document).ready(function() {
-            $('.toggle-error').on('click', function() {
-                var $cell = $(this).closest('.error-cell');
-                $cell.find('.error-preview, .error-full').toggleClass('hidden');
-            });
+        $(document).ready(function () {
+            initErrorToggle();
+            initBadges({{ badgeCounts|json_encode|raw }});
+            initRetryJob();
+            initReleaseJob();
+        });
 
-            var badgeCounts = {{ badgeCounts|json_encode|raw }};
-            $('#tabs [role="tab"]').each(function() {
+        function initErrorToggle() {
+            $('.toggle-error').on('click', function () {
+                $(this)
+                    .closest('.error-cell')
+                    .find('.error-preview, .error-full')
+                    .toggleClass('hidden');
+            });
+        }
+
+        function initBadges(badgeCounts) {
+            $('#tabs [role="tab"]').each(function () {
                 var $tab = $(this);
                 var tabId = $tab.data('id');
 
                 if (badgeCounts[tabId] !== undefined) {
-                    var count = badgeCounts[tabId];
-                    var badgeHtml =
-                        $tab.text().trim() +
-                        '<span class="sidebar-action__badge">' +
-                            '<span class="badge" aria-hidden="true">' + count + '</span>' +
-                            '<span class="visually-hidden" data-notification="">' + count + ' notifications</span>' +
-                        '</span>';
-                    $tab.find('.tab-label').empty().append(badgeHtml);
+                    updateBadge($tab, badgeCounts[tabId]);
                 }
             });
+        }
 
+        function initRetryJob() {
             $('button[data-icon="play"]').on('click', function () {
-                const $row = $(this).closest('tr');
-                const jobId = $(this).closest('tr').find('td').first().text().trim();
+                var $row = $(this).closest('tr');
+                var jobId = getJobId($row);
 
                 $.ajax({
                     url: '/admin/actions/craft-queue-manager/module/retry-job',
                     type: 'POST',
-                    data: {
-                        jobId: jobId
-                    },
-                    headers: {
-                        'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
-                    },
+                    data: { jobId: jobId },
+                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
                     success: function (response) {
                         Craft.cp.displayNotice('Retrying job ' + jobId);
-
-                        $row.find('td').eq(1).text(response.description);
-                        $row.find('td').eq(2).html(response.status);
-                        $row.find('td').eq(3).text(response.timePushed);
-                        $row.find('td').eq(4).text(response.dateFailed);
-                        $row.find('td').eq(5).text(response.attempt);
-                        $row.find('td').eq(6).text(response.error);
+                        updateJobRow($row, response);
                     },
-                    error: function (xhr, status, error) {
-                        Craft.cp.displayError('Failed to release job ' + jobId);
+                    error: function () {
+                        Craft.cp.displayError('Failed to retry job ' + jobId);
                     }
                 });
             });
+        }
 
+        function initReleaseJob() {
             $('a[aria-label="Release"]').on('click', function () {
-                const $row = $(this).closest('tr');
-                const jobId = $(this).closest('tr').find('td').first().text().trim();
+                var $row = $(this).closest('tr');
+                var jobId = getJobId($row);
 
                 $.ajax({
                     url: '/admin/actions/craft-queue-manager/module/release-job',
                     type: 'POST',
-                    data: {
-                        jobId: jobId
-                    },
-                    headers: {
-                        'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
-                    },
-                    success: function (response) {
+                    data: { jobId: jobId },
+                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
+                    success: function () {
                         Craft.cp.displayNotice('Released job ' + jobId);
                         $row.remove();
-
-                        const $totalEl = $('.totals p');
-                        const currentText = $totalEl.text();
-                        const match = currentText.match(/\d+/);
-                        if (match) {
-                            const currentTotal = parseInt(match[0]);
-                            const newTotal = currentTotal - 1;
-                            $totalEl.text(`Total Jobs: ${newTotal}`);
-                        }
+                        incrementTotalJobs(-1);
+                        incrementSelectedTabBadge(-1);
                     },
-                    error: function (xhr, status, error) {
+                    error: function () {
                         Craft.cp.displayError('Failed to release job ' + jobId);
                     }
                 });
             });
-        });
+        }
+
+        function updateBadge($tab, count) {
+            var badgeHtml =
+                $tab.text().trim() +
+                '<span class="sidebar-action__badge">' +
+                    '<span class="badge" aria-hidden="true">' + count + '</span>' +
+                    '<span class="visually-hidden" data-notification="">' + count + ' notifications</span>' +
+                '</span>';
+
+            $tab.find('.tab-label').empty().append(badgeHtml);
+        }
+
+        function incrementTotalJobs(delta) {
+            var $totalEl = $('.totals p');
+            var match = $totalEl.text().match(/\d+/);
+            if (match) {
+                var newTotal = parseInt(match[0], 10) + delta;
+                $totalEl.text(`Total Jobs: ${newTotal}`);
+            }
+        }
+
+        function incrementSelectedTabBadge(delta) {
+            var $sel = $('a.sel');
+            var count = parseInt($sel.find('.badge').text(), 10) + delta;
+
+            $sel.find('.badge').text(count);
+            $sel.find('.visually-hidden[data-notification]').text(count + ' notifications');
+        }
+
+        function getJobId($row) {
+            return $row.find('td').first().text().trim();
+        }
+
+        function updateJobRow($row, data) {
+            $row.find('td').eq(1).text(data.description);
+            $row.find('td').eq(2).html(data.status);
+            $row.find('td').eq(3).text(data.timePushed);
+            $row.find('td').eq(4).text(data.dateFailed);
+            $row.find('td').eq(5).text(data.attempt);
+            $row.find('td').eq(6).text(data.error);
+        }
     {% endjs %}
 {% endblock %}

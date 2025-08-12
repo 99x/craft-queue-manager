@@ -251,11 +251,14 @@ class ModuleController extends Controller
             ];
         }
 
-        $this->queueTypes = $queueTypes ?? [];
+        $this->queueTypes = $queueTypes;
 
         return $this->queueTypes;
     }
 
+    /**
+     * Return jobs from selected queue.
+     */
     private function getQueueJobs(?string $queueComponent, ?string $queueChannel, int $page, int $perPage): array
     {
         $queueComponent = Craft::$app->get($queueComponent, false);
