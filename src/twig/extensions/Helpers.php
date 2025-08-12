@@ -20,16 +20,16 @@ class Helpers extends AbstractExtension
         ];
     }
 
-    public function getJobStatus(array $job): string
+    public function getJobStatus(array $job, bool $html = true): string
     {
         if ($job['fail']) {
-            return '<span class="error">' . self::STATUS_FAILED . '</span>';
+            return $html ? '<span class="error">' . self::STATUS_FAILED . '</span>' : self::STATUS_FAILED;
         } elseif ($job['dateReserved']) {
-            return '<span class="processing">' . self::STATUS_PROCESSING . '</span>';
+            return $html ? '<span class="processing">' . self::STATUS_PROCESSING . '</span>' : self::STATUS_PROCESSING;
         } elseif ($job['delay']) {
-            return '<span class="delayed">' . self::STATUS_DELAYED . '</span>';
+            return $html ? '<span class="delayed">' . self::STATUS_DELAYED . '</span>' : self::STATUS_DELAYED;
         } else {
-            return '<span class="pending">' . self::STATUS_PENDING . '</span>';
+            return $html ? '<span class="pending">' . self::STATUS_PENDING . '</span>' : self::STATUS_PENDING;
         }
     }
 }

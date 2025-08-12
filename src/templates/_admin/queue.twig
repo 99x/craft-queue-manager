@@ -1,5 +1,8 @@
 {% extends "_layouts/cp" %}
 
+{% set statusProcessing = constant('seeds\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PROCESSING') %}
+{% set statusPending = constant('seeds\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PENDING') %}
+
 {% set title = "Queues" %}
 {% set selectedTab = selectedQueue %}
 
@@ -74,11 +77,18 @@
                                 </div>
                             {% endif %}
                         </td>
+
+                        {% set renderHtml = false %}
+                        {% set processing = get_job_status(job, renderHtml) in [statusProcessing, statusPending] %}
                         <td>
-                            <button type="button" data-icon="play" class="btn small">Retry</button>
+                            {% if not processing %}
+                                <button type="button" data-icon="play" class="btn small">Retry</button>
+                            {% endif  %}
                         </td>
                         <td>
-                            <a title="Release" aria-label="Release" role="button" class="delete icon"></a>
+                            {% if not processing %}
+                                <a title="Release" aria-label="Release" role="button" class="delete icon"></a>
+                            {% endif %}
                         </td>
                     </tr>
                 {% endfor %}
