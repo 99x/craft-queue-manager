@@ -1,13 +1,19 @@
 {% extends "_layouts/cp" %}
 
+{% set statusProcessing = constant('seeds\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PROCESSING') %}
+{% set statusPending = constant('seeds\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PENDING') %}
+
 {% set title = "Queues" %}
 {% set selectedTab = selectedQueue %}
 
 {% set tabs = {} %}
+{% set badgeCounts = {} %}
 {% for type, config in queueTypes %}
     {% set tabs = tabs|merge({
         (type): { label: config.label, url: url('craftqueuemanager/queue?type=' ~ type) }
     }) %}
+
+    {% set badgeCounts = badgeCounts | merge({ (type): config.total }) %}
 {% endfor %}
 
 {% block content %}
@@ -71,11 +77,18 @@
                                 </div>
                             {% endif %}
                         </td>
+
+                        {% set renderHtml = false %}
+                        {% set processing = get_job_status(job, renderHtml) in [statusProcessing, statusPending] %}
                         <td>
-                            <button type="button" data-icon="play" class="btn small">Retry</button>
+                            {% if not processing %}
+                                <button type="button" data-icon="play" class="btn small">Retry</button>
+                            {% endif  %}
                         </td>
                         <td>
-                            <a title="Release" aria-label="Release" role="button" class="delete icon"></a>
+                            {% if not processing %}
+                                <a title="Release" aria-label="Release" role="button" class="delete icon"></a>
+                            {% endif %}
                         </td>
                     </tr>
                 {% endfor %}
@@ -124,7 +137,7 @@
         .hidden {
             display: none;
         }
-        .error { color: #CF1124; }
+        .failed { color: #CF1124; }
         .processing { color: #1262B3; }
         .delayed { color: #B35C00; }
         .pending { color: #595959; }
@@ -132,72 +145,217 @@
     {% endcss %}
 
     {% js %}
-        $(document).ready(function() {
-            $('.toggle-error').on('click', function() {
-                var $cell = $(this).closest('.error-cell');
-                $cell.find('.error-preview, .error-full').toggleClass('hidden');
-            });
+        $(document).ready(function () {
+            initErrorToggle();
+            initBadges({{ badgeCounts|json_encode|raw }});
+            initRetryJob();
+            initReleaseJob();
+            initPollQueue();
+        });
 
+        function initErrorToggle() {
+            $('.toggle-error').on('click', function () {
+                $(this)
+                    .closest('.error-cell')
+                    .find('.error-preview, .error-full')
+                    .toggleClass('hidden');
+            });
+        }
+
+        function initBadges(badgeCounts) {
+            $('#tabs [role="tab"]').each(function () {
+                var $tab = $(this);
+                var tabId = $tab.data('id');
+
+                if (badgeCounts[tabId] !== undefined) {
+                    updateBadge($tab, badgeCounts[tabId]);
+                }
+            });
+        }
+
+        function initRetryJob() {
             $('button[data-icon="play"]').on('click', function () {
-                const $row = $(this).closest('tr');
-                const jobId = $(this).closest('tr').find('td').first().text().trim();
+                var $row = $(this).closest('tr');
+                var jobId = getJobId($row);
 
                 $.ajax({
                     url: '/admin/actions/craft-queue-manager/module/retry-job',
                     type: 'POST',
-                    data: {
-                        jobId: jobId
-                    },
-                    headers: {
-                        'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
-                    },
+                    data: { jobId: jobId },
+                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
                     success: function (response) {
                         Craft.cp.displayNotice('Retrying job ' + jobId);
-
-                        $row.find('td').eq(1).text(response.description);
-                        $row.find('td').eq(2).html(response.status);
-                        $row.find('td').eq(3).text(response.timePushed);
-                        $row.find('td').eq(4).text(response.dateFailed);
-                        $row.find('td').eq(5).text(response.attempt);
-                        $row.find('td').eq(6).text(response.error);
+                        updateJobRow($row, response);
                     },
-                    error: function (xhr, status, error) {
-                        Craft.cp.displayError('Failed to release job ' + jobId);
+                    error: function () {
+                        Craft.cp.displayError('Failed to retry job ' + jobId);
                     }
                 });
             });
+        }
 
+        function initReleaseJob() {
             $('a[aria-label="Release"]').on('click', function () {
-                const $row = $(this).closest('tr');
-                const jobId = $(this).closest('tr').find('td').first().text().trim();
+                var $row = $(this).closest('tr');
+                var jobId = getJobId($row);
 
                 $.ajax({
                     url: '/admin/actions/craft-queue-manager/module/release-job',
                     type: 'POST',
-                    data: {
-                        jobId: jobId
-                    },
-                    headers: {
-                        'X-CSRF-Token': '{{ craft.app.request.csrfToken }}'
-                    },
-                    success: function (response) {
+                    data: { jobId: jobId },
+                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
+                    success: function () {
                         Craft.cp.displayNotice('Released job ' + jobId);
                         $row.remove();
-
-                        const $totalEl = $('.totals p');
-                        const currentText = $totalEl.text();
-                        const match = currentText.match(/\d+/);
-                        if (match) {
-                            const currentTotal = parseInt(match[0]);
-                            const newTotal = currentTotal - 1;
-                            $totalEl.text(`Total Jobs: ${newTotal}`);
-                        }
+                        incrementTotalJobs(-1);
+                        incrementSelectedTabBadge(-1);
                     },
-                    error: function (xhr, status, error) {
+                    error: function () {
                         Craft.cp.displayError('Failed to release job ' + jobId);
                     }
                 });
             });
-        });
+        }
+
+        function initPollQueue() {
+            const pollInterval = 5000;
+            let pollTimer = null;
+
+            function poll() {
+                const urlParams = new URLSearchParams(window.location.search);
+                const requestData = {
+                    ...Object.fromEntries(urlParams.entries()),
+                    html: false
+                };
+
+                $.ajax({
+                    url: '/admin/actions/craft-queue-manager/module/queue',
+                    type: 'GET',
+                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
+                    data: requestData,
+                    success: function (data) {
+                        const $tbody = $('table.data.fullwidth tbody');
+                        $tbody.empty();
+
+                        for (const job of data.queueData) {
+                            const row = createJobRow(job);
+                            $tbody.append(row);
+                        }
+
+                        initRetryJob();
+                        initReleaseJob();
+
+                        const badgeCounts = Object.fromEntries(
+                            Object.entries(data.queueTypes).map(([key, value]) => [key, value.total])
+                        );
+                        initBadges(badgeCounts);
+
+                        const dataId = $('#tabs a.sel[role="tab"]').attr('data-id');
+                        updateTotalJobs(badgeCounts[dataId]);
+                    },
+                    error: function () {
+                        console.error('Failed to fetch queue data.');
+                    }
+                });
+            }
+
+            poll();
+            pollTimer = setInterval(poll, pollInterval);
+        }
+
+        function updateBadge($tab, count) {
+            const queue = $tab.text().trim().split(' ')[0].match(/[a-zA-Z]+/);
+            const badgeHtml =
+                queue +
+                '<span class="sidebar-action__badge">' +
+                    '<span class="badge" aria-hidden="true">' + count + '</span>' +
+                    '<span class="visually-hidden" data-notification="">' + count + ' notifications</span>' +
+                '</span>';
+            $tab.find('.tab-label').empty().append(badgeHtml);
+        }
+
+        function updateTotalJobs(total) {
+            var $totalEl = $('.totals p');
+            var match = $totalEl.text().match(/\d+/);
+            if (match) {
+                var newTotal = parseInt(total, 10);
+                $totalEl.text(`Total Jobs: ${newTotal}`);
+            }
+        }
+
+        function incrementTotalJobs(delta) {
+            var $totalEl = $('.totals p');
+            var match = $totalEl.text().match(/\d+/);
+            if (match) {
+                var newTotal = parseInt(match[0], 10) + delta;
+                $totalEl.text(`Total Jobs: ${newTotal}`);
+            }
+        }
+
+        function incrementSelectedTabBadge(delta) {
+            var $sel = $('a.sel');
+            var count = parseInt($sel.find('.badge').text(), 10) + delta;
+
+            $sel.find('.badge').text(count);
+            $sel.find('.visually-hidden[data-notification]').text(count + ' notifications');
+        }
+
+        function createJobRow(queue) {
+            const status = getJobStatus(queue);
+            const timePushed = formatTimeStamp(queue.timePushed);
+
+            const row = `
+                <tr>
+                    <td>${queue.id}</td>
+                    <td>${queue.description}</td>
+                    <td><span class="${status.toLowerCase()}">${status}</span></td>
+                    <td>${timePushed ?? '-'}</td>
+                    <td>${queue.dateFailed ?? '-'}</td>
+                    <td>${queue.attempt}</td>
+                    <td>${queue.error}</td>
+                    <td>${!['Processing', 'Pending'].includes(status) ? '<button type="button" data-icon="play" class="btn small">Retry</button>' : ''}</td>
+                    <td>${!['Processing', 'Pending'].includes(status) ? '<a title="Release" aria-label="Release" role="button" class="delete icon"></a>' : ''}</td>
+                </tr>
+            `;
+
+            return row;
+        }
+
+        function updateJobRow($row, data) {
+            const status = getJobStatus(data);
+            const timePushed = formatTimeStamp(data.timePushed);
+
+            $row.find('td').eq(1).text(data.description);
+            $row.find('td').eq(2).find('span').removeClass().addClass(status.toLowerCase()).text(status);
+            $row.find('td').eq(3).text(timePushed ?? '-');
+            $row.find('td').eq(4).text(data.dateFailed ?? '-');
+            $row.find('td').eq(5).text(data.attempt);
+            $row.find('td').eq(6).text(data.error);
+        }
+
+        function getJobId($row) {
+            return $row.find('td').first().text().trim();
+        }
+
+        function getJobStatus(job) {
+            let status = 'Pending';
+            if (job.fail) {
+                status = 'Failed';
+            } else if (job.dateReserved) {
+                status = 'Processing';
+            } else if (job.delay) {
+                status = 'Delayed';
+            }
+
+            return status;
+        }
+
+        function formatTimeStamp(timestamp) {
+            let date = new Date(timestamp * 1000);
+            let formatted = `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}, ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+
+            return formatted;
+        }
+
     {% endjs %}
 {% endblock %}
