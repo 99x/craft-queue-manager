@@ -301,6 +301,7 @@
         }
 
         function createJobRow(queue) {
+            console.log(queue)
             const status = getJobStatus(queue);
             const timePushed = formatTimeStamp(queue.timePushed);
 
@@ -311,8 +312,8 @@
                     <td><span class="${status.toLowerCase()}">${status}</span></td>
                     <td>${timePushed ?? '-'}</td>
                     <td>${queue.dateFailed ?? '-'}</td>
-                    <td>${queue.attempt}</td>
-                    <td>${queue.error}</td>
+                    <td>${queue.attempt ?? '-'}</td>
+                    <td>${queue.error ?? '-'}</td>
                     <td>${!['Processing', 'Pending'].includes(status) ? '<button type="button" data-icon="play" class="btn small">Retry</button>' : ''}</td>
                     <td>${!['Processing', 'Pending'].includes(status) ? '<a title="Release" aria-label="Release" role="button" class="delete icon"></a>' : ''}</td>
                 </tr>
