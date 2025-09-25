@@ -279,7 +279,7 @@
             var $totalEl = $('.totals p');
             var match = $totalEl.text().match(/\d+/);
             if (match) {
-                var newTotal = parseInt(total, 10);
+                var newTotal = parseInt(total ?? 0, 10);
                 $totalEl.text(`Total Jobs: ${newTotal}`);
             }
         }
