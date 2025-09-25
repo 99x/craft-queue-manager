@@ -4,6 +4,7 @@
 {% set statusPending = constant('seeds\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PENDING') %}
 
 {% set title = "Queues" %}
+{% set selectedSubnavItem = 'queue' %}
 {% set selectedTab = selectedQueue %}
 
 {% set tabs = {} %}
@@ -278,7 +279,7 @@
             var $totalEl = $('.totals p');
             var match = $totalEl.text().match(/\d+/);
             if (match) {
-                var newTotal = parseInt(total, 10);
+                var newTotal = parseInt(total ?? 0, 10);
                 $totalEl.text(`Total Jobs: ${newTotal}`);
             }
         }
@@ -311,8 +312,8 @@
                     <td><span class="${status.toLowerCase()}">${status}</span></td>
                     <td>${timePushed ?? '-'}</td>
                     <td>${queue.dateFailed ?? '-'}</td>
-                    <td>${queue.attempt}</td>
-                    <td>${queue.error}</td>
+                    <td>${queue.attempt ?? '-'}</td>
+                    <td>${queue.error ?? '-'}</td>
                     <td>${!['Processing', 'Pending'].includes(status) ? '<button type="button" data-icon="play" class="btn small">Retry</button>' : ''}</td>
                     <td>${!['Processing', 'Pending'].includes(status) ? '<a title="Release" aria-label="Release" role="button" class="delete icon"></a>' : ''}</td>
                 </tr>

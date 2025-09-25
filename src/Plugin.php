@@ -72,7 +72,7 @@ class Plugin extends BasePlugin
     {
         $item = parent::getCpNavItem();
         $item['label'] = 'Craft Queue Manager';
-        $item['url'] = 'craftqueuemanager/queue';
+        $item['url'] = 'craftqueuemanager';
         $item['icon'] = 'play';
 
         $currentUser = Craft::$app->getUser();
@@ -124,6 +124,7 @@ class Plugin extends BasePlugin
                 UrlManager::EVENT_REGISTER_CP_URL_RULES,
                 function(RegisterUrlRulesEvent $event) {
                     $event->rules = array_merge($event->rules, [
+                        'GET craftqueuemanager' => 'craft-queue-manager/module/queue',
                         'GET craftqueuemanager/logs' => 'craft-queue-manager/module/logs',
                         'GET craftqueuemanager/queue' => 'craft-queue-manager/module/queue',
                     ]);
