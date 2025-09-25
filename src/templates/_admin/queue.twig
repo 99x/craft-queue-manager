@@ -4,6 +4,7 @@
 {% set statusPending = constant('seeds\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PENDING') %}
 
 {% set title = "Queues" %}
+{% set selectedSubnavItem = 'queue' %}
 {% set selectedTab = selectedQueue %}
 
 {% set tabs = {} %}
@@ -301,7 +302,6 @@
         }
 
         function createJobRow(queue) {
-            console.log(queue)
             const status = getJobStatus(queue);
             const timePushed = formatTimeStamp(queue.timePushed);
 
