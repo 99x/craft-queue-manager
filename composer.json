@@ -1,14 +1,18 @@
 {
-  "name": "seeds/craft-queue-manager",
-  "description": "Craft queue manager plugin",
+  "name": "99x/craft-queue-manager",
+  "description": "A queue manager plugin for CraftCMS",
   "type": "craft-plugin",
-  "license": "mit",
- "support": {
-    "email": "info@seeds.no"
+  "license": "proprietary",
+  "support": {
+    "email": "daniel.osiro@99x.io",
+    "issues": "https://github.com/99x/craft-queue-manager/issues?state=open",
+    "source": "https://github.com/99x/craft-queue-manager",
+    "docs": "https://github.com/99x/craft-queue-manager",
+    "rss": "https://github.com/99x/craft-queue-manager/releases.atom"
   },
   "require": {
     "php": ">=8.2",
-    "craftcms/cms": "^5.7.0"
+    "craftcms/cms": "^5.6.0"
   },
   "require-dev": {
     "craftcms/ecs": "dev-main",
@@ -16,14 +20,14 @@
   },
   "autoload": {
     "psr-4": {
-      "seeds\\craftqueuemanager\\": "src/"
+      "_99x\\craftqueuemanager\\": "src/"
     }
   },
   "extra": {
     "handle": "craft-queue-manager",
     "name": "Craft Queue Manager",
-    "developer": "seeds",
-    "documentationUrl": ""
+    "developer": "99x",
+    "documentationUrl": "https://github.com/99x/craft-queue-manager"
   },
   "scripts": {
     "check-cs": "ecs check --ansi",

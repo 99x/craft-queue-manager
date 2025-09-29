@@ -1,6 +1,6 @@
 <?php
 
-namespace seeds\craftqueuemanager\twig\extensions;
+namespace _99x\craftqueuemanager\twig\extensions;
 
 use Craft;
 use Twig\Extension\AbstractExtension;

@@ -1,6 +1,6 @@
 <?php
 
-namespace seeds\craftqueuemanager\migrations;
+namespace _99x\craftqueuemanager\migrations;
 
 use Craft;
 use craft\db\Migration;

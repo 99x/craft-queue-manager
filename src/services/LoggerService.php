@@ -1,12 +1,12 @@
 <?php
 
-namespace seeds\craftqueuemanager\services;
+namespace _99x\craftqueuemanager\services;
 
 use Craft;
 use craft\base\Component;
 use craft\db\Query;
 use Psr\Log\LogLevel;
-use seeds\craftqueuemanager\Plugin;
+use _99x\craftqueuemanager\Plugin;
 
 class LoggerService extends Component
 {
@@ -44,7 +44,7 @@ class LoggerService extends Component
             $fullMessage .= " | Site ID: " . $siteId;
         }
 
-        $craftLogCategory = 'seeds-module';
+        $craftLogCategory = 'craft-queue-manager';
         match ($level) {
             LogLevel::INFO => Craft::info($fullMessage, $craftLogCategory),
             LogLevel::ERROR => Craft::error($fullMessage, $craftLogCategory),
