@@ -1,6 +1,6 @@
 <?php
 
-namespace seeds\craftqueuemanager;
+namespace _99x\craftqueuemanager;
 
 use Craft;
 use craft\base\Model;
@@ -10,9 +10,9 @@ use craft\events\RegisterUserPermissionsEvent;
 use craft\services\UserPermissions;
 use craft\web\Application;
 use craft\web\UrlManager;
-use seeds\craftqueuemanager\models\Settings;
-use seeds\craftqueuemanager\services\LoggerService;
-use seeds\craftqueuemanager\twig\extensions\Helpers;
+use _99x\craftqueuemanager\models\Settings;
+use _99x\craftqueuemanager\services\LoggerService;
+use _99x\craftqueuemanager\twig\extensions\Helpers;
 use yii\base\Event;
 
 /**
@@ -38,15 +38,15 @@ class Plugin extends BasePlugin
 
     public function init(): void
     {
-        Craft::setAlias('@modules/seeds', __DIR__);
+        Craft::setAlias('@modules/_99x', __DIR__);
 
         Craft::$app->view->registerTwigExtension(new Helpers());
 
         // Set the controllerNamespace based on whether this is a console or web request
         if (Craft::$app->request->isConsoleRequest) {
-            $this->controllerNamespace = 'seeds\\craftqueuemanager\\console\\controllers';
+            $this->controllerNamespace = '_99x\\craftqueuemanager\\console\\controllers';
         } else {
-            $this->controllerNamespace = 'seeds\\craftqueuemanager\\controllers';
+            $this->controllerNamespace = '_99x\\craftqueuemanager\\controllers';
         }
 
         parent::init();
@@ -60,7 +60,7 @@ class Plugin extends BasePlugin
     public function getMigrator(): craft\db\MigrationManager
     {
         $migrator = parent::getMigrator();
-        $migrator->migrationNamespace = 'seeds\\craftqueuemanager\\migrations';
+        $migrator->migrationNamespace = '_99x\\craftqueuemanager\\migrations';
         $migrator->migrationPath = __DIR__ . '/migrations';
         return $migrator;
     }

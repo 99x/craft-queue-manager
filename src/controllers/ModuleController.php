@@ -1,14 +1,14 @@
 <?php
 
-namespace seeds\craftqueuemanager\controllers;
+namespace _99x\craftqueuemanager\controllers;
 
 use Craft;
 use DateTime;
 use craft\db\Query;
 use craft\queue\Queue;
 use craft\web\Controller;
-use seeds\craftqueuemanager\Plugin;
-use seeds\craftqueuemanager\twig\extensions\Helpers;
+use _99x\craftqueuemanager\Plugin;
+use _99x\craftqueuemanager\twig\extensions\Helpers;
 use yii\helpers\ArrayHelper;
 use yii\web\Response;
 use yii\web\ForbiddenHttpException;

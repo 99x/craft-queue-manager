@@ -1,6 +1,6 @@
 <?php
 
-namespace seeds\craftqueuemanager\models;
+namespace _99x\craftqueuemanager\models;
 
 use Craft;
 use craft\base\Model;
