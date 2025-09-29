@@ -2,6 +2,9 @@
 
 CraftCMS queue manager
 
+![Screenshot](./docs/queue-example.png)
+![Screenshot](./docs/settings-example.png)
+
 ## Requirements
 
 This plugin requires Craft CMS 5.7.0 or later, and PHP 8.2 or later.
@@ -23,8 +26,25 @@ Open your terminal and run the following commands:
 cd /path/to/my-project.test
 
 # tell Composer to load the plugin
-composer require seeds/craft-queue-manager
+composer require 99x/craft-queue-manager
 
 # tell Craft to install the plugin
 ./craft plugin/install craft-queue-manager
+```
+
+### Logging usage example
+
+```php
+use _99x\craftqueuemanager\Plugin as craftqueuemanager;
+
+craftqueuemanager::saveLog(
+    'category',
+    'message',
+    'info',
+    [
+        'referenceId' => 123,
+        'referenceType' => 'entry',
+        'siteId' => 1,
+    ]
+);
 ```
