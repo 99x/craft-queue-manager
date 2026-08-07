@@ -1,7 +1,7 @@
 {% extends "_layouts/cp" %}
 
-{% set statusProcessing = constant('_99x\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PROCESSING') %}
-{% set statusPending = constant('_99x\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PENDING') %}
+{% set statusProcessing = constant('NinetyNineX\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PROCESSING') %}
+{% set statusPending = constant('NinetyNineX\\craftqueuemanager\\twig\\extensions\\Helpers::STATUS_PENDING') %}
 
 {% set title = "Queues" %}
 {% set selectedSubnavItem = 'queue' %}
@@ -25,13 +25,13 @@
 
         <div id="toolbar" class="flex">
             <div class="flex-grow"></div>
-            <form method="post" action="/admin/actions/craft-queue-manager/module/retry-job">
+            <form method="post" action="{{ actionUrl('craft-queue-manager/module/retry-job') }}">
                 {{ csrfInput() }}
                 <input type="hidden" name="type" value="{{ selectedTab }}">
                 <button type="submit" data-icon="play" class="btn">Retry all failed jobs</button>
             </form>
 
-            <form method="post" action="/admin/actions/craft-queue-manager/module/release-job">
+            <form method="post" action="{{ actionUrl('craft-queue-manager/module/release-job') }}">
                 {{ csrfInput() }}
                 <input type="hidden" name="type" value="{{ selectedTab }}">
                 <button type="submit" data-icon="remove" class="btn">Release all jobs</button>
@@ -66,15 +66,9 @@
                                 <div class="error-cell">
                                     <div class="error-preview">
                                         {{ job.error|slice(0, 50) }}{% if job.error|length > 50 %}...
-                                            <button class="toggle-error" type="button">Show More</button>
+                                            <button class="toggle-error" type="button" data-job-id="{{ job.id }}">Show More</button>
                                         {% endif %}
                                     </div>
-                                    {% if job.error|length > 50 %}
-                                        <div class="error-full hidden">
-                                            <textarea readonly rows="5">{{ job.error }}</textarea>
-                                            <button class="toggle-error" type="button">Show Less</button>
-                                        </div>
-                                    {% endif %}
                                 </div>
                             {% endif %}
                         </td>
@@ -147,19 +141,19 @@
 
     {% js %}
         $(document).ready(function () {
-            initErrorToggle();
+            initErrorSlideout();
             initBadges({{ badgeCounts|json_encode|raw }});
             initRetryJob();
             initReleaseJob();
             initPollQueue();
         });
 
-        function initErrorToggle() {
-            $('.toggle-error').on('click', function () {
-                $(this)
-                    .closest('.error-cell')
-                    .find('.error-preview, .error-full')
-                    .toggleClass('hidden');
+        function initErrorSlideout() {
+            $('.queue-list').on('click', '.toggle-error', function (e) {
+                e.preventDefault();
+                const jobId = $(this).data('job-id');
+                const url = Craft.getActionUrl('craft-queue-manager/module/job-error', { jobId: jobId });
+                new Craft.CpScreenSlideout(url);
             });
         }
 
@@ -175,15 +169,15 @@
         }
 
         function initRetryJob() {
-            $('button[data-icon="play"]').on('click', function () {
+            $('.queue-list').on('click', 'button[data-icon="play"]', function () {
                 var $row = $(this).closest('tr');
                 var jobId = getJobId($row);
 
                 $.ajax({
-                    url: '/admin/actions/craft-queue-manager/module/retry-job',
+                    url: Craft.getActionUrl('craft-queue-manager/module/retry-job'),
                     type: 'POST',
                     data: { jobId: jobId },
-                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
+                    headers: { 'X-CSRF-Token': Craft.csrfTokenValue },
                     success: function (response) {
                         Craft.cp.displayNotice('Retrying job ' + jobId);
                         updateJobRow($row, response);
@@ -196,15 +190,15 @@
         }
 
         function initReleaseJob() {
-            $('a[aria-label="Release"]').on('click', function () {
+            $('.queue-list').on('click', 'a[aria-label="Release"]', function () {
                 var $row = $(this).closest('tr');
                 var jobId = getJobId($row);
 
                 $.ajax({
-                    url: '/admin/actions/craft-queue-manager/module/release-job',
+                    url: Craft.getActionUrl('craft-queue-manager/module/release-job'),
                     type: 'POST',
                     data: { jobId: jobId },
-                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
+                    headers: { 'X-CSRF-Token': Craft.csrfTokenValue },
                     success: function () {
                         Craft.cp.displayNotice('Released job ' + jobId);
                         $row.remove();
@@ -230,9 +224,8 @@
                 };
 
                 $.ajax({
-                    url: '/admin/actions/craft-queue-manager/module/queue',
+                    url: Craft.getActionUrl('craft-queue-manager/module/queue'),
                     type: 'GET',
-                    headers: { 'X-CSRF-Token': '{{ craft.app.request.csrfToken }}' },
                     data: requestData,
                     success: function (data) {
                         const $tbody = $('table.data.fullwidth tbody');
@@ -242,9 +235,6 @@
                             const row = createJobRow(job);
                             $tbody.append(row);
                         }
-
-                        initRetryJob();
-                        initReleaseJob();
 
                         const badgeCounts = Object.fromEntries(
                             Object.entries(data.queueTypes).map(([key, value]) => [key, value.total])
@@ -301,19 +291,40 @@
             $sel.find('.visually-hidden[data-notification]').text(count + ' notifications');
         }
 
+        function createErrorCellHtml(error, jobId) {
+            if (!error) {
+                return '';
+            }
+
+            const isLong = error.length > 50;
+            const preview = Craft.escapeHtml(error.slice(0, 50));
+            const safeJobId = Craft.escapeHtml(String(jobId));
+
+            let html = `
+                <div class="error-cell">
+                    <div class="error-preview">
+                        ${preview}${isLong ? '...' : ''}
+                        ${isLong ? `<button class="toggle-error" type="button" data-job-id="${safeJobId}">Show More</button>` : ''}
+                    </div>
+                </div>
+            `;
+            return html;
+        }
+
         function createJobRow(queue) {
             const status = getJobStatus(queue);
             const timePushed = formatTimeStamp(queue.timePushed);
+            const errorHtml = createErrorCellHtml(queue.error, queue.id);
 
             const row = `
                 <tr>
-                    <td>${queue.id}</td>
-                    <td>${queue.description}</td>
-                    <td><span class="${status.toLowerCase()}">${status}</span></td>
-                    <td>${timePushed ?? '-'}</td>
-                    <td>${queue.dateFailed ?? '-'}</td>
-                    <td>${queue.attempt ?? '-'}</td>
-                    <td>${queue.error ?? '-'}</td>
+                    <td>${Craft.escapeHtml(String(queue.id))}</td>
+                    <td>${Craft.escapeHtml(queue.description ?? '')}</td>
+                    <td><span class="${Craft.escapeHtml(status.toLowerCase())}">${Craft.escapeHtml(status)}</span></td>
+                    <td>${Craft.escapeHtml(timePushed ?? '-')}</td>
+                    <td>${Craft.escapeHtml(queue.dateFailed ?? '-')}</td>
+                    <td>${Craft.escapeHtml(String(queue.attempt ?? '-'))}</td>
+                    <td>${errorHtml}</td>
                     <td>${!['Processing', 'Pending'].includes(status) ? '<button type="button" data-icon="play" class="btn small">Retry</button>' : ''}</td>
                     <td>${!['Processing', 'Pending'].includes(status) ? '<a title="Release" aria-label="Release" role="button" class="delete icon"></a>' : ''}</td>
                 </tr>
@@ -331,7 +342,7 @@
             $row.find('td').eq(3).text(timePushed ?? '-');
             $row.find('td').eq(4).text(data.dateFailed ?? '-');
             $row.find('td').eq(5).text(data.attempt);
-            $row.find('td').eq(6).text(data.error);
+            $row.find('td').eq(6).html(createErrorCellHtml(data.error, getJobId($row)));
         }
 
         function getJobId($row) {

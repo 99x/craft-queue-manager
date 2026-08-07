@@ -1,9 +1,10 @@
 # Craft Queue Manager
 
-CraftCMS queue manager.
+CraftCMS queue manager
 
-![Screenshot](./docs/queue-example.png)
-![Screenshot](./docs/settings-example.png)
+![Settings](./docs/01%20-%20Settings.png)
+![Blitz Queue](./docs/02%20-%20Blitz%20Queue.png)
+![API Queue](./docs/03%20-%20API%20Queue.png)
 
 ## Requirements
 
@@ -30,21 +31,4 @@ composer require 99x/craft-queue-manager
 
 # tell Craft to install the plugin
 ./craft plugin/install craft-queue-manager
-```
-
-### Logging usage example
-
-```php
-use _99x\craftqueuemanager\Plugin as craftqueuemanager;
-
-craftqueuemanager::saveLog(
-    'category',
-    'message',
-    'info',
-    [
-        'referenceId' => 123,
-        'referenceType' => 'entry',
-        'siteId' => 1,
-    ]
-);
 ```

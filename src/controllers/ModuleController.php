@@ -1,17 +1,16 @@
 <?php
 
-namespace _99x\craftqueuemanager\controllers;
+namespace NinetyNineX\craftqueuemanager\controllers;
 
 use Craft;
-use DateTime;
 use craft\db\Query;
+use craft\helpers\UrlHelper;
 use craft\queue\Queue;
 use craft\web\Controller;
-use _99x\craftqueuemanager\Plugin;
-use _99x\craftqueuemanager\twig\extensions\Helpers;
+use NinetyNineX\craftqueuemanager\Plugin;
 use yii\helpers\ArrayHelper;
-use yii\web\Response;
 use yii\web\ForbiddenHttpException;
+use yii\web\Response;
 
 class ModuleController extends Controller
 {
@@ -19,43 +18,6 @@ class ModuleController extends Controller
 
     private ?array $availableQueues = null;
     private ?array $queueTypes = null;
-
-    public function actionLogs(): Response
-    {
-        if (!Craft::$app->user->checkPermission('access-logs')) {
-            throw new ForbiddenHttpException('User is not permitted to perform this action');
-        }
-
-        $request = Craft::$app->getRequest();
-        $perPage = 25;
-
-        $params = [
-            'page' => $request->getParam('page', 1),
-            'perPage' => $perPage,
-            'category' => $request->getParam('category'),
-            'level' => $request->getParam('level'),
-            'message' => $request->getParam('message'),
-            'site_id' => $request->getParam('site_id'),
-        ];
-
-        /** @var LoggerService $loggerService */
-        $loggerService = Plugin::getInstance()->LoggerService;
-        $result = $loggerService->getFilteredLogs($params);
-
-        return $this->renderTemplate('craft-queue-manager/_admin/logs', [
-            'logs' => $result['logs'],
-            'categories' => $result['categories'],
-            'levels' => $result['levels'],
-            'sites' => Craft::$app->sites->getAllSites(),
-            'totalPages' => ceil($result['totalLogs'] / $perPage),
-            'currentPage' => $params['page'],
-            'category' => $params['category'],
-            'level' => $params['level'],
-            'message' => $params['message'],
-            'site_id' => $params['site_id'],
-            'totalLogs' => $result['totalLogs']
-        ]);
-    }
 
     public function actionQueue(): Response
     {
@@ -65,7 +27,7 @@ class ModuleController extends Controller
 
         $renderHtml = Craft::$app->request->getParam('html', true);
         $renderHtml = filter_var($renderHtml, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-        $page = Craft::$app->request->getParam('page', 1);
+        $page = (int) Craft::$app->request->getParam('page', 1);
         $perPage = 25;
 
         $selectedQueue = $this->getSelectedQueue();
@@ -82,23 +44,10 @@ class ModuleController extends Controller
             'totalJobs' => $queueData['total'],
             'currentPage' => $page,
             'totalPages' => ceil($queueData['total'] / $perPage),
-            'perPage' => $perPage
+            'perPage' => $perPage,
         ];
 
         return $renderHtml ? $this->renderTemplate('craft-queue-manager/_admin/queue', $data) : $this->asJson($data);
-    }
-
-    public function actionMarkAllAsRead(): Response
-    {
-        $this->requirePostRequest();
-
-        /** @var LoggerService $loggerService */
-        $loggerService = Plugin::getInstance()->LoggerService;
-        $loggerService->markAllAsRead(Craft::$app->getUser()->getId());
-
-        Craft::$app->getSession()->setNotice(Craft::t('app', 'Logs marked as read.'));
-
-        return $this->redirect('admin/craftqueuemanager/logs');
     }
 
     /**
@@ -125,7 +74,7 @@ class ModuleController extends Controller
         }
 
         if (!$jobId) {
-            return $this->redirect("admin/craftqueuemanager/queue?type={$selectedQueue}");
+            return $this->redirect(UrlHelper::cpUrl('craftqueuemanager/queue', ['type' => $selectedQueue]));
         }
 
         $db = Craft::$app->getDb();
@@ -134,8 +83,11 @@ class ModuleController extends Controller
             [
                 ':id' => $jobId,
             ]
-        )->queryAll();
-        $job = reset($job);
+        )->queryOne();
+
+        if (!$job) {
+            return $this->asJson(['failed' => "Job {$jobId} not found."]);
+        }
 
         return $this->asJson([
             'description' => $job['description'],
@@ -174,10 +126,32 @@ class ModuleController extends Controller
         }
 
         if (!$jobId) {
-            return $this->redirect("admin/craftqueuemanager/queue?type={$selectedQueue}");
+            return $this->redirect(UrlHelper::cpUrl('craftqueuemanager/queue', ['type' => $selectedQueue]));
         }
 
-        return $this->asJson(['success']);
+        return $this->asJson(['success' => true]);
+    }
+
+    public function actionJobError(): Response
+    {
+        if (!Craft::$app->user->checkPermission('access-queues')) {
+            throw new ForbiddenHttpException('User is not permitted to perform this action');
+        }
+
+        $jobId = Craft::$app->request->getParam('jobId');
+        
+        $db = Craft::$app->getDb();
+        $job = $db->createCommand('SELECT * FROM {{%queue}} WHERE id = :id',
+            [':id' => $jobId]
+        )->queryOne();
+
+        $response = $this->asCpScreen()
+            ->title(Craft::t('app', 'Job Error Details'))
+            ->action(null)
+            ->contentTemplate('craft-queue-manager/_admin/job-error', [
+                'job' => $job,
+            ]);
+        return $response;
     }
 
     /**
@@ -263,7 +237,7 @@ class ModuleController extends Controller
         if (!$queueComponent instanceof Queue) {
             return [
                 'jobs' => [],
-                'total' => 0
+                'total' => 0,
             ];
         }
 
@@ -273,7 +247,7 @@ class ModuleController extends Controller
         $total = (int)$db->createCommand(
             'SELECT COUNT(*) FROM {{%queue}} WHERE channel = :channel',
             [
-                ':channel' => $queueChannel
+                ':channel' => $queueChannel,
             ]
         )->queryScalar();
 
@@ -282,13 +256,13 @@ class ModuleController extends Controller
             [
                 ':channel' => $queueChannel,
                 ':limit' => $perPage,
-                ':offset' => $offset
+                ':offset' => $offset,
             ]
         )->queryAll();
 
         return [
             'jobs' => $jobs,
-            'total' => $total
+            'total' => $total,
         ];
     }
 

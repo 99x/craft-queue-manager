@@ -1,11 +1,5 @@
 {% import '_includes/forms.twig' as forms %}
 
-{{ forms.textField({
-  label: 'Log Retention (Days)',
-  name: 'logRetention',
-  value: settings.logRetention
-}) }}
-
 {{ forms.field({
     label: 'Enabled Queues',
     instructions: 'Select which queues this plugin should use.',

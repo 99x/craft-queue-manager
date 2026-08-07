@@ -1,17 +1,16 @@
 <?php
 
-namespace _99x\craftqueuemanager\twig\extensions;
+namespace NinetyNineX\craftqueuemanager\twig\extensions;
 
-use Craft;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 class Helpers extends AbstractExtension
 {
-    const STATUS_FAILED     = 'Failed';
-    const STATUS_PROCESSING = 'Processing';
-    const STATUS_DELAYED    = 'Delayed';
-    const STATUS_PENDING    = 'Pending';
+    public const STATUS_FAILED = 'Failed';
+    public const STATUS_PROCESSING = 'Processing';
+    public const STATUS_DELAYED = 'Delayed';
+    public const STATUS_PENDING = 'Pending';
 
     public function getFunctions()
     {

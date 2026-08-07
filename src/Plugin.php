@@ -1,18 +1,17 @@
 <?php
 
-namespace _99x\craftqueuemanager;
+namespace NinetyNineX\craftqueuemanager;
 
 use Craft;
 use craft\base\Model;
 use craft\base\Plugin as BasePlugin;
+use craft\db\MigrationManager;
 use craft\events\RegisterUrlRulesEvent;
 use craft\events\RegisterUserPermissionsEvent;
 use craft\services\UserPermissions;
-use craft\web\Application;
 use craft\web\UrlManager;
-use _99x\craftqueuemanager\models\Settings;
-use _99x\craftqueuemanager\services\LoggerService;
-use _99x\craftqueuemanager\twig\extensions\Helpers;
+use NinetyNineX\craftqueuemanager\models\Settings;
+use NinetyNineX\craftqueuemanager\twig\extensions\Helpers;
 use yii\base\Event;
 
 /**
@@ -27,26 +26,17 @@ class Plugin extends BasePlugin
     public bool $hasCpSettings = true;
     public bool $hasCpSection = true;
 
-    public static function config(): array
-    {
-        return [
-            'components' => [
-                'LoggerService' => ['class' => LoggerService::class],
-            ],
-        ];
-    }
-
     public function init(): void
     {
-        Craft::setAlias('@modules/_99x', __DIR__);
+        Craft::setAlias('@modules/NinetyNineX', __DIR__);
 
         Craft::$app->view->registerTwigExtension(new Helpers());
 
         // Set the controllerNamespace based on whether this is a console or web request
         if (Craft::$app->request->isConsoleRequest) {
-            $this->controllerNamespace = '_99x\\craftqueuemanager\\console\\controllers';
+            $this->controllerNamespace = 'NinetyNineX\\craftqueuemanager\\console\\controllers';
         } else {
-            $this->controllerNamespace = '_99x\\craftqueuemanager\\controllers';
+            $this->controllerNamespace = 'NinetyNineX\\craftqueuemanager\\controllers';
         }
 
         parent::init();
@@ -57,17 +47,17 @@ class Plugin extends BasePlugin
     }
 
     // Add this method to define migration path
-    public function getMigrator(): craft\db\MigrationManager
+    public function getMigrator(): MigrationManager
     {
         $migrator = parent::getMigrator();
-        $migrator->migrationNamespace = '_99x\\craftqueuemanager\\migrations';
+        $migrator->migrationNamespace = 'NinetyNineX\\craftqueuemanager\\migrations';
         $migrator->migrationPath = __DIR__ . '/migrations';
         return $migrator;
     }
 
-     /**
-     * @inheritdoc
-     */
+    /**
+    * @inheritdoc
+    */
     public function getCpNavItem(): ?array
     {
         $item = parent::getCpNavItem();
@@ -81,21 +71,8 @@ class Plugin extends BasePlugin
         if ($currentUser->checkPermission('access-queues')) {
             $item['subnav']['queue'] = [
                 'label' => Craft::t('app', 'Queues'),
-                'url' => 'craftqueuemanager/queue'
+                'url' => 'craftqueuemanager/queue',
             ];
-        }
-
-        if ($currentUser->checkPermission('access-logs')) {
-            $item['subnav']['logs'] = [
-                'label' => Craft::t('app', 'Logs'),
-                'url' => 'craftqueuemanager/logs'
-            ];
-        }
-
-        $unreadErrors = $this->get('LoggerService')->getUnreadErrorCount();
-        if ($unreadErrors > 0 && $currentUser->checkPermission('access-logs')) {
-            $item['badgeCount'] = $unreadErrors;
-            $item['subnav']['logs']['badgeCount'] = $unreadErrors;
         }
 
         return $item;
@@ -125,7 +102,6 @@ class Plugin extends BasePlugin
                 function(RegisterUrlRulesEvent $event) {
                     $event->rules = array_merge($event->rules, [
                         'GET craftqueuemanager' => 'craft-queue-manager/module/queue',
-                        'GET craftqueuemanager/logs' => 'craft-queue-manager/module/logs',
                         'GET craftqueuemanager/queue' => 'craft-queue-manager/module/queue',
                     ]);
                 }
@@ -142,35 +118,10 @@ class Plugin extends BasePlugin
                             'access-queues' => [
                                 'label' => 'Access Queues',
                             ],
-                            'access-logs' => [
-                                'label' => 'Access Logs',
-                            ],
                         ],
                     ];
                 }
             );
-
-            Event::on(
-                Application::class,
-                Application::EVENT_BEFORE_REQUEST,
-                function () {
-                    $cacheKey = 'craft-queue-manager-log-rotate';
-                    $duration = 3600 * 24;
-                    $rotate = Craft::$app->cache->get($cacheKey);
-
-                    if ($rotate === false) {
-                        $this->get('LoggerService')->rotateLogs();
-                        Craft::$app->cache->set($cacheKey, true, $duration);
-                    }
-                }
-            );
         }
-    }
-
-    public static function saveLog(string $category, string $message, ?string $level, ?array $data = []): void 
-    {
-        /** @var LoggerService  $logger **/
-        $logger = Plugin::getInstance()->LoggerService;
-        $logger->log($category, $message, $level, $data);
     }
 }
