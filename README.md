@@ -1,6 +1,6 @@
 # Craft Queue Manager
 
-CraftCMS queue manager
+CraftCMS queue manager.
 
 ![Screenshot](./docs/queue-example.png)
 ![Screenshot](./docs/settings-example.png)
